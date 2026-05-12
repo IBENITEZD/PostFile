@@ -1,15 +1,37 @@
-# Binaries
+# ─── Clarion compiled output ───
 *.exe
-*.dll
 *.obj
 *.lib
 *.RSC
+*.MAP
+*.pdb
 
-# Build output
+# Clarion build dirs
 map/
 obj/
+bin/
+debug/
+release/
 
-# Runtime response files
+# Clarion IDE generated / temp
+*.bak
+*.clx
+*.dct.bak
+*.cwproj.user
+*.suo
+*.ncb
+*.aps
+Thumbs.db
+
+# Clarion RedIDE / ClarionSharp
+.vs/
+*.user
+
+# DLLs (runtime deps — distribute separately)
+*.dll
+
+# ─── Response / temp files ───
 upload_response.txt
 blob_response.txt
 health_check_response.txt
+*_response.txt
