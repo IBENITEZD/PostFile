@@ -1,0 +1,172 @@
+!---------------------------------------------------------------------------
+! PROCEDIMIENTOS ADICIONALES PARA AGREGAR A UploadUI.clw
+! Copiar estos procedimientos al final del archivo UploadUI.clw
+!---------------------------------------------------------------------------
+
+!---------------------------------------------------------------------------
+ParseBlobResponse             PROCEDURE(STRING pJsonResponse)
+
+json                            JSONClass
+str                             &STRING
+Result                          STRING(2048)
+OkValue                         STRING(20)
+Container                       STRING(100)
+BlobName                        STRING(256)
+ReadUrl                         STRING(512)
+ExpiresOn                       STRING(50)
+
+  CODE
+  Result = ''
+  
+  ! Verificar si hay respuesta
+  IF ~pJsonResponse OR LEN(CLIP(pJsonResponse)) = 0
+    Result = 'Error: Respuesta vacía del servidor'
+    RETURN Result
+  END
+  
+  ! Crear referencia para parsear JSON
+  str &= NEW STRING(SIZE(pJsonResponse))
+  str = pJsonResponse
+  
+  ! Iniciar parser JSON
+  json.Start()
+  json.SetTagCase(jf:CaseAsIs)
+  json.LoadString(str)
+  
+  ! Extraer campos del JSON
+  OkValue = json.GetValueByName('ok')
+  Container = json.GetValueByName('container')
+  BlobName = json.GetValueByName('blobName')
+  ReadUrl = json.GetValueByName('readUrl')
+  ExpiresOn = json.GetValueByName('expiresOn')
+  
+  ! Construir resultado formateado
+  Result = '═══ DATOS DEL BLOB ═══<13,10><13,10>'
+  Result = CLIP(Result) & 'Estado: ' & CHOOSE(UPPER(CLIP(OkValue)) = 'TRUE', '✓ Exitoso', '✗ Error') & '<13,10><13,10>'
+  Result = CLIP(Result) & 'Contenedor: ' & CLIP(Container) & '<13,10>'
+  Result = CLIP(Result) & 'Archivo: ' & CLIP(BlobName) & '<13,10><13,10>'
+  Result = CLIP(Result) & '═══ URL DE LECTURA ═══<13,10>'
+  Result = CLIP(Result) & CLIP(ReadUrl) & '<13,10><13,10>'
+  Result = CLIP(Result) & 'Expira: ' & CLIP(ExpiresOn) & '<13,10>'
+  
+  ! Limpiar memoria
+  DISPOSE(str)
+  
+  RETURN Result
+
+!---------------------------------------------------------------------------
+BuildBlobUrl                  PROCEDURE(STRING pContainer, STRING pBlobName, LONG pMinutes)
+
+BaseUrl                         STRING(256)
+EncodedBlobName                 STRING(512)
+FullUrl                         STRING(1024)
+
+  CODE
+  BaseUrl = 'http://localhost:8085/blob/read-url?'
+  
+  ! Codificar el blobName (necesario para caracteres como /, :, etc.)
+  EncodedBlobName = UrlEncode(pBlobName)
+  
+  ! Construir la URL completa
+  FullUrl = CLIP(BaseUrl) & 'container=' & CLIP(pContainer) & |
+           '&blobName=' & CLIP(EncodedBlobName) & |
+           '&minutes=' & FORMAT(pMinutes, @n_10)
+  
+  RETURN FullUrl
+
+!---------------------------------------------------------------------------
+UrlEncode                     PROCEDURE(STRING pText)
+
+Result                          STRING(1024)
+i                               LONG
+Char                            STRING(1)
+CharCode                        LONG
+
+  CODE
+  Result = ''
+  
+  LOOP i = 1 TO LEN(CLIP(pText))
+    Char = SUB(pText, i, 1)
+    CharCode = VAL(Char)
+    
+    ! Caracteres que NO necesitan codificación (alfanuméricos)
+    IF (CharCode >= 48 AND CharCode <= 57) OR |  ! 0-9
+       (CharCode >= 65 AND CharCode <= 90) OR |  ! A-Z
+       (CharCode >= 97 AND CharCode <= 122) OR | ! a-z
+       Char = '-' OR Char = '_' OR Char = '.' OR Char = '~'
+      Result = CLIP(Result) & Char
+    ELSE
+      ! Codificar caracteres especiales
+      CASE Char
+      OF ' '
+        Result = CLIP(Result) & '%20'
+      OF '/'
+        Result = CLIP(Result) & '%2F'
+      OF ':'
+        Result = CLIP(Result) & '%3A'
+      OF '?'
+        Result = CLIP(Result) & '%3F'
+      OF '#'
+        Result = CLIP(Result) & '%23'
+      OF '['
+        Result = CLIP(Result) & '%5B'
+      OF ']'
+        Result = CLIP(Result) & '%5D'
+      OF '@'
+        Result = CLIP(Result) & '%40'
+      OF '!'
+        Result = CLIP(Result) & '%21'
+      OF '$'
+        Result = CLIP(Result) & '%24'
+      OF '&'
+        Result = CLIP(Result) & '%26'
+      OF "'"
+        Result = CLIP(Result) & '%27'
+      OF '('
+        Result = CLIP(Result) & '%28'
+      OF ')'
+        Result = CLIP(Result) & '%29'
+      OF '*'
+        Result = CLIP(Result) & '%2A'
+      OF '+'
+        Result = CLIP(Result) & '%2B'
+      OF ','
+        Result = CLIP(Result) & '%2C'
+      OF ';'
+        Result = CLIP(Result) & '%3B'
+      OF '='
+        Result = CLIP(Result) & '%3D'
+      ELSE
+        ! Para otros caracteres, usar formato hexadecimal genérico
+        Result = CLIP(Result) & '%' & FORMAT(CharCode, @N02BH)
+      END
+    END
+  END
+  
+  RETURN Result
+
+
+!---------------------------------------------------------------------------
+! EJEMPLO DE USO:
+!---------------------------------------------------------------------------
+!  Container     CSTRING(100)
+!  BlobName      CSTRING(256)
+!  Minutes       LONG
+!  BlobUrl       STRING(512)
+!  Response      STRING(8192)
+!  ParsedResult  STRING(2048)
+!
+!  Container = 'desarrollo'
+!  BlobName = '2026/ORD/2026-02-24T20-29-20-455Z_Comprobante_Pago.pdf'
+!  Minutes = 15
+!
+!  ! Construir URL dinámicamente
+!  BlobUrl = BuildBlobUrl(Container, BlobName, Minutes)
+!
+!  ! Hacer la petición GET
+!  Response = ReadBlobUrl(BlobUrl)
+!
+!  ! Parsear la respuesta
+!  ParsedResult = ParseBlobResponse(Response)
+!
+!  MESSAGE(CLIP(ParsedResult), 'Información del Blob', ICON:Asterisk)

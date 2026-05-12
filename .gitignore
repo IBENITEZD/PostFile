@@ -1,0 +1,15 @@
+# Binaries
+*.exe
+*.dll
+*.obj
+*.lib
+*.RSC
+
+# Build output
+map/
+obj/
+
+# Runtime response files
+upload_response.txt
+blob_response.txt
+health_check_response.txt
